@@ -50,6 +50,15 @@
   <button id="last">⏭</button>
   <input id="goto" type="number" min="1" max="118" placeholder="hal">
   <button id="go">Ke</button>
+  <button id="auto" title="Balik halaman otomatis">▶ Auto</button>
+  <select id="spd" title="Jeda antar halaman">
+    <option value="3">3 dtk</option>
+    <option value="5" selected>5 dtk</option>
+    <option value="8">8 dtk</option>
+    <option value="12">12 dtk</option>
+    <option value="20">20 dtk</option>
+  </select>
+  <label style="font-size:13px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="loop" checked> ulang</label>
 </footer>
 
 <script src="page-flip.browser.js"></script>
@@ -58,6 +67,9 @@
   var TOTAL = 118;
   var book = document.getElementById('book');
   var pages = [];
+  // Daftar halaman yang pernah diganti: {nomor halaman: nomor revisi}.
+  // Setiap kali mengganti gambar halaman, naikkan angkanya (atau tambahkan baris baru).
+  var REV = { 94: 2 };
   for (var i = 1; i <= TOTAL; i++) {
     var d = document.createElement('div');
     d.className = 'page';
@@ -66,7 +78,7 @@
     img.alt = 'Halaman ' + i;
     img.loading = 'lazy';
     img.decoding = 'async';
-    img.src = 'pages/p' + String(i).padStart(3, '0') + '.jpg';
+    img.src = 'pages/p' + String(i).padStart(3, '0') + '.jpg' + (REV[i] ? '?v=' + REV[i] : '');
     d.appendChild(img);
     book.appendChild(d);
     pages.push(d);
@@ -137,6 +149,40 @@
     if (e.key === 'ArrowRight') flip.flipNext();
     if (e.key === 'ArrowLeft') flip.flipPrev();
   });
+
+  var autoTimer = null;
+  var autoBtn = document.getElementById('auto');
+  function stopAuto() {
+    if (autoTimer) clearInterval(autoTimer);
+    autoTimer = null; autoBtn.textContent = '▶ Auto';
+  }
+  function startAuto() {
+    if (autoTimer) clearInterval(autoTimer);
+    var secs = parseInt(document.getElementById('spd').value, 10) || 5;
+    autoBtn.textContent = '⏸ Auto';
+    autoTimer = setInterval(function () {
+      var cur = flip.getCurrentPageIndex();
+      if (cur >= TOTAL - 1) {
+        if (document.getElementById('loop').checked) flip.turnToPage(0);
+        else stopAuto();
+      } else flip.flipNext();
+    }, secs * 1000);
+  }
+  autoBtn.onclick = function () { autoTimer ? stopAuto() : startAuto(); };
+  document.getElementById('spd').onchange = function () { if (autoTimer) startAuto(); };
+  // Otomatis jalan lewat link: ...?auto=5 (jeda 5 detik). Cocok untuk layar TV.
+  var q = new URLSearchParams(location.search).get('auto');
+  if (q) {
+    var n = parseInt(q, 10);
+    if (n > 0) {
+      var sel = document.getElementById('spd');
+      var opt = document.createElement('option'); opt.value = n; opt.textContent = n + ' dtk';
+      var has = Array.prototype.some.call(sel.options, function (o) { return o.value == n; });
+      if (!has) sel.appendChild(opt);
+      sel.value = n;
+      setTimeout(startAuto, 1500);
+    }
+  }
 
   var lastMode = null, t;
   window.addEventListener('resize', function(){
